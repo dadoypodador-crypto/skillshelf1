@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Skillshelf</title>
+<meta name="description" content="Search 37,000+ open-source GitHub repositories by category and AI type, rank them by stars, save favorites, download ZIPs and track your downloads.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light}html{-webkit-text-size-adjust:100%}body{margin:0}img{max-width:100%}[hidden]{display:none!important}
+
+/* Layout: sticky search header, horizontal category rail with counts, responsive card grid with Show more, live GitHub search panel at the end */
+:root{
+  --bg:#f3f5fa; --surface:#ffffff; --fg:#14192b; --muted:#566079; --line:#dde2ee;
+  --accent:#3a45e0; --accent-fg:#ffffff; --accent-soft:#e6e8fc; --good:#17794a;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1222; --surface:#171c31; --fg:#e8ebf7; --muted:#9aa3c0; --line:#283052;
+  --accent:#8e97ff; --accent-fg:#0e1222; --accent-soft:#232a52; --good:#5fd39a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1222; --surface:#171c31; --fg:#e8ebf7; --muted:#9aa3c0; --line:#283052;
+  --accent:#8e97ff; --accent-fg:#0e1222; --accent-soft:#232a52; --good:#5fd39a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:1120px;margin:0 auto}
+header.top{padding-block:32px 8px}
+.kicker{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font:700 clamp(30px,6vw,52px)/1.05 var(--display);margin:10px 0 12px;letter-spacing:-.02em;text-wrap:balance}
+.lede{color:var(--muted);max-width:64ch;margin:0}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 10px;margin-top:16px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.search input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rail{display:flex;gap:8px;overflow-x:auto;padding-block:12px 4px;scrollbar-width:thin}
+.chip{flex:none;font:500 13px/1 var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+.chip small{font:400 11px/1 var(--mono);color:var(--muted);margin-left:6px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.chip[aria-pressed="true"] small{color:var(--accent-fg);opacity:.8}
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px;padding-block:10px 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.card .cat{font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.badge{font:500 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--good);border:1px solid var(--good);border-radius:5px;padding:4px 6px;flex:none}
+.card h3{font:600 18px/1.2 var(--display);margin:0;overflow-wrap:anywhere}
+.card .repo{font:400 12px/1.3 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.card p{margin:0;color:var(--fg);flex:1;overflow-wrap:anywhere}
+.card p.none{color:var(--muted);font-style:italic}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:500 13px/1 var(--body);text-decoration:none;color:var(--accent);background:var(--accent-soft);border:1px solid transparent;border-radius:8px;padding:10px 12px;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-fg)}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--fg)}
+.fav{margin-left:auto;font-size:18px;line-height:1;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 10px;cursor:pointer}
+.fav[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px 0}
+.more{display:flex;justify-content:center;padding-block:22px 4px}
+.more .btn{padding:13px 22px;font-size:14px}
+.live{margin-top:36px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.live h2{font:600 24px/1.2 var(--display);margin:0 0 6px}
+.live p{color:var(--muted);margin:0 0 14px;max-width:62ch}
+.live form{display:flex;gap:8px;flex-wrap:wrap}
+.live input,.live select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-width:0}
+.live input{flex:1 1 220px}
+.topics{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.topics a{font:400 12px/1 var(--mono);color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.topics a:hover{border-color:var(--accent);color:var(--accent)}
+.note{font-size:13px;color:var(--muted);margin-top:18px;max-width:72ch}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px;font:13px/1.4 var(--mono);max-width:calc(100% - 32px);overflow-wrap:anywhere;user-select:all;z-index:20}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--accent)}}
+
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.acct{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.acct .hint{font-size:12px;color:var(--muted);flex-basis:100%;max-width:34ch}
+.acct .avatar{border-radius:50%;flex:none}
+.acct .who{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.acct .who strong{font:600 14px/1.2 var(--display);overflow-wrap:anywhere}
+.acct .who span{font-size:12px;color:var(--muted)}
+.rail .lbl{flex:none;align-self:center;font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding-right:2px}
+.toolbar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-block:10px 0;color:var(--muted);font-size:13px}
+.toolbar select{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-left:6px}
+.toolbar .chk{display:flex;gap:8px;align-items:center;cursor:pointer}
+.toolbar .chk input{width:16px;height:16px;accent-color:var(--accent)}
+.card .tags{display:flex;gap:6px;align-items:center;flex:none}
+.stars{font:500 11px/1 var(--mono);color:var(--fg);background:var(--accent-soft);border-radius:5px;padding:5px 7px;white-space:nowrap}
+.card .cat{min-width:0}
+
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.tabs a{font:500 14px/1 var(--body);color:var(--fg);text-decoration:none;padding:11px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.tabs a[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.viewhead{padding-block:22px 6px}
+.viewhead h2{font:700 clamp(24px,4vw,34px)/1.1 var(--display);margin:0 0 8px;letter-spacing:-.01em}
+.viewhead p{margin:0;color:var(--muted);max-width:66ch}
+.strip{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-block:14px;font-size:14px}
+.strip span{flex:1 1 220px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-bottom:14px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tl{font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tv{font:700 34px/1.1 var(--display);margin-top:10px;font-variant-numeric:tabular-nums}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-block:14px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.panel h3{font:600 16px/1.2 var(--display);margin:0 0 12px}
+.muted{color:var(--muted);margin:0}
+.brow{display:grid;grid-template-columns:minmax(80px,38%) 1fr 32px;gap:10px;align-items:center;font-size:13px;margin-block:9px}
+.bl{overflow-wrap:anywhere;min-width:0}
+.btrack{height:10px;background:var(--accent-soft);border-radius:5px;overflow:hidden}
+.bfill{display:block;height:100%;background:var(--accent);border-radius:5px}
+.bv{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+.chart{display:flex;gap:6px;align-items:flex-end;height:150px;overflow-x:auto;padding-top:4px}
+.col{flex:1 0 22px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
+.col .val{font:500 11px/1 var(--mono);color:var(--muted);min-height:11px}
+.col .bar2{width:100%;background:var(--accent);border-radius:4px 4px 0 0}
+.col .bar2.zero{background:var(--line)}
+.col .day{font:400 10px/1 var(--mono);color:var(--muted)}
+.rrow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:10px;border-top:1px solid var(--line)}
+.rrow:first-of-type{border-top:0}
+.rinfo{min-width:0;flex:1 1 200px}
+.rinfo strong{font:600 14px/1.3 var(--display);overflow-wrap:anywhere}
+.rinfo small{display:block;color:var(--muted);font-size:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:10px}
+.prow{padding-block:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.prow:first-of-type{border-top:0}
+.ptop{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.pname{font:600 15px/1.3 var(--display);color:var(--accent);text-decoration:none;overflow-wrap:anywhere}
+.prow p{margin:0;font-size:14px}
+.blurb{color:var(--muted);margin:12px 0 0;max-width:66ch}
+.empty2{text-align:center;padding:36px 16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="topline"><div class="kicker">Skillshelf · open-source on GitHub</div><div class="acct" id="acct"></div></div>
+    <h1>Find a skill. Download it. Use it.</h1>
+    <p class="lede" id="lede">Thousands of real GitHub repositories for coding, learning, images, video, design, dashboards and websites. Every card downloads as a ZIP straight from GitHub.</p>
+  <nav class="tabs" id="tabs" aria-label="Sections"><a href="#shelf">Shelf</a><a href="#best-ai">Best AI</a><a href="#my-dashboard" id="tab-dash">My dashboard</a></nav>
+  </header>
+
+  <section id="view-shelf">
+  <div class="bar">
+    <div class="search"><input id="q" type="search" placeholder="Search thousands of repos: python, ffmpeg, dashboard, mcp…" autocomplete="off" aria-label="Search the shelf"></div>
+  </div>
+  <div class="rail" id="rail" role="group" aria-label="Categories"></div>
+  <div class="rail" id="airail" role="group" aria-label="AI categories"></div>
+  <div class="toolbar">
+    <label for="sort">Rank by<select id="sort"><option value="stars">Most stars first</option><option value="low">Fewest stars first</option><option value="az">Name A to Z</option></select></label>
+    <label class="chk" for="ranked"><input type="checkbox" id="ranked">Only repos with star counts</label>
+  </div>
+
+  <div class="meta"><span id="count">Loading the shelf…</span><span id="savedinfo"></span></div>
+  <div class="grid" id="grid"></div>
+  <div class="more" id="more" hidden><button class="btn primary" id="morebtn" type="button">Show more</button></div>
+
+  <section class="live" id="live">
+    <h2>Search all of GitHub</h2>
+    <p>The shelf is collected from community lists. This opens GitHub's own search in a new tab, sorted by stars, so you can reach anything the lists missed.</p>
+    <form id="gh">
+      <input id="ghq" type="search" placeholder="e.g. claude skills, image upscaler, admin dashboard" aria-label="GitHub search terms">
+      <select id="ghkind" aria-label="Search type">
+        <option value="repositories">Repositories</option>
+        <option value="topic">By topic</option>
+      </select>
+      <button class="btn primary" type="submit">Search GitHub</button>
+    </form>
+    <div class="topics" id="topics"></div>
+    <p class="note">The shelf was built from community awesome lists. About 3,400 repos have star counts, taken from a public GitHub star ranking of the top projects per language, so they are a snapshot and may be slightly out of date. Repos without a count come after the ranked ones. AI categories are assigned from each repo's name, description and source list, so a few may be misfiled or missed. Favorites and download counts are saved in your own browser. Downloads save through your browser (Chrome, Google or any other) into your Downloads folder. Check a repository's license and README before you run anything from it.</p>
+  </section>
+  </section>
+
+  <section id="view-best" hidden>
+    <div class="viewhead"><h2>Best open-source AI by use case</h2><p>Pick what you want to make. Each list has hand-picked staff picks and the most starred AI repos from the shelf.</p></div>
+    <div id="best"></div>
+  </section>
+
+  <section id="view-dash" hidden>
+    <div class="viewhead"><h2>My dashboard</h2><p>Your Skillshelf downloads at a glance: how many, when, and what kind.</p></div>
+    <div id="dash"></div>
+  </section>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+var STANDALONE=true;
+var CATS=["Claude skills & agents","MCP servers","Coding","Awesome lists","Learning","Images","Video & audio","Design & UI","Dashboards & data","Live websites"];
+/* Featured: hand-picked. [category index, repo, description] */
+var FEATURED=[
+[0,"anthropics/skills","Anthropic's public skills repository, with document skills for Word, PDF, PowerPoint and Excel plus examples to learn from."],
+[0,"obra/superpowers","A skills library that gives coding agents repeatable workflows for planning, testing and review."],
+[0,"ComposioHQ/awesome-claude-skills","A curated list of Claude skills, resources and tools for customizing workflows."],
+[0,"travisvn/awesome-claude-skills","Another curated list of Claude skills and related resources."],
+[0,"hesreallyhim/awesome-claude-code","Commands, workflows and tips for Claude Code, collected in one place."],
+[0,"VoltAgent/awesome-claude-code-subagents","A large collection of ready-made Claude Code subagents grouped by job."],
+[0,"anthropics/claude-code","The Claude Code repository: issues, docs and examples for the terminal coding agent."],
+[1,"modelcontextprotocol/servers","Reference MCP servers that connect models to files, databases, browsers and more."],
+[1,"punkpeye/awesome-mcp-servers","A broad list of community MCP servers, sorted by what they connect to."],
+[2,"TheAlgorithms/Python","Algorithms and data structures implemented in Python, each in a small readable file."],
+[2,"trekhleb/javascript-algorithms","Classic algorithms and data structures in JavaScript with explanations."],
+[2,"donnemartin/system-design-primer","Learn how to design large-scale systems and prepare for design interviews."],
+[2,"jwasham/coding-interview-university","A long, structured study plan for becoming a software engineer."],
+[2,"public-apis/public-apis","A list of free public APIs, grouped by category, for practice projects."],
+[2,"practical-tutorials/project-based-learning","Tutorials that teach programming by building real projects, by language."],
+[2,"kamranahmedse/developer-roadmap","Interactive roadmaps and guides for frontend, backend, DevOps and more."],
+[4,"freeCodeCamp/freeCodeCamp","The open-source codebase and curriculum behind freeCodeCamp's free lessons."],
+[4,"microsoft/Web-Dev-For-Beginners","A 12-week, 24-lesson web development curriculum from Microsoft."],
+[4,"microsoft/ML-For-Beginners","A 12-week machine learning course with quizzes and projects."],
+[4,"microsoft/generative-ai-for-beginners","Lessons for building generative AI applications, with code samples."],
+[4,"ossu/computer-science","A free self-taught path through a full computer science degree."],
+[4,"karpathy/nn-zero-to-hero","Notebooks that build neural networks from scratch, alongside video lectures."],
+[4,"EbookFoundation/free-programming-books","A very large index of free programming books and courses in many languages."],
+[4,"huggingface/course","The Hugging Face course on transformers, datasets and model sharing."],
+[5,"comfyanonymous/ComfyUI","A node-based interface for building image generation workflows."],
+[5,"AUTOMATIC1111/stable-diffusion-webui","A browser interface for Stable Diffusion image generation."],
+[5,"danielgatis/rembg","Remove image backgrounds from the command line, Python or a small server."],
+[5,"xinntao/Real-ESRGAN","Upscale and restore low-resolution images and video frames."],
+[5,"lovell/sharp","A fast Node.js library for resizing, converting and optimizing images."],
+[5,"ImageMagick/ImageMagick","The classic toolkit for converting and editing images from the command line."],
+[6,"FFmpeg/FFmpeg","The standard toolkit for converting, trimming and processing audio and video."],
+[6,"mifi/lossless-cut","Trim and cut video and audio files quickly without re-encoding."],
+[6,"remotion-dev/remotion","Make videos with React: write components, render frames to MP4."],
+[6,"ffmpegwasm/ffmpeg.wasm","FFmpeg compiled to WebAssembly so video processing runs inside a web page."],
+[6,"obsproject/obs-studio","Free software for recording and live streaming."],
+[6,"openai/whisper","Speech recognition that turns audio into text, in many languages."],
+[6,"yt-dlp/yt-dlp","A command-line downloader for audio and video from many sites. Respect each site's terms."],
+[7,"shadcn-ui/ui","Copy-and-own React components built on Radix and Tailwind."],
+[7,"tailwindlabs/tailwindcss","The utility-first CSS framework."],
+[7,"saadeghi/daisyui","Component classes for Tailwind CSS with built-in themes."],
+[7,"twbs/bootstrap","The long-running CSS framework with a grid, components and JavaScript plugins."],
+[7,"penpot/penpot","Open-source design and prototyping tool for design and code teams."],
+[7,"excalidraw/excalidraw","A hand-drawn style whiteboard for sketching diagrams."],
+[7,"lucide-icons/lucide","A clean, consistent open-source icon set."],
+[7,"animate-css/animate.css","Ready-to-use CSS animations you add with a class name."],
+[8,"grafana/grafana","Dashboards and alerting for metrics, logs and traces."],
+[8,"apache/superset","A data exploration and dashboard platform with a SQL editor."],
+[8,"metabase/metabase","Ask questions of your data and share dashboards without writing SQL."],
+[8,"streamlit/streamlit","Turn Python scripts into interactive data apps."],
+[8,"plotly/dash","Build analytical web apps in Python."],
+[8,"chartjs/Chart.js","Simple, flexible charts for the web using canvas."],
+[8,"d3/d3","Low-level building blocks for custom data visualizations."],
+[8,"tremorlabs/tremor","React components for dashboards: charts, cards and tables."],
+[9,"vercel/next.js","The React framework for full-stack websites and apps."],
+[9,"vitejs/vite","A fast build tool and dev server for modern web projects."],
+[9,"withastro/astro","A framework for fast content-focused sites."],
+[9,"sveltejs/kit","The Svelte framework for building web apps."],
+[9,"gohugoio/hugo","A very fast static site generator."],
+[9,"jekyll/jekyll","The static site generator behind GitHub Pages."],
+[9,"ixartz/Next-js-Boilerplate","A Next.js starter with TypeScript, Tailwind, testing and auth set up."],
+[9,"academicpages/academicpages.github.io","A ready-to-fork GitHub Pages template for a personal or academic site."]
+];
+var TOPICS=["claude-skills","claude-code","mcp-server","machine-learning","stable-diffusion","ffmpeg","video-editing","dashboard","design-system","tailwindcss","free-courses","algorithms","portfolio-website","landing-page","data-visualization","react","python","image-processing"];
+
+var AI=["Coding","Images","Video","Audio & voice","LLMs & agents","Machine learning"];
+var ALL=[],FILTERED=[],PAGE=48;
+var state={q:"",cat:-1,ai:-1,saved:false,sort:"stars",ranked:false,limit:PAGE,fav:{}};
+var acct={id:null,doc:null,ready:false};
+
+function load(){try{var v=localStorage.getItem("skillshelf-fav");if(v)state.fav=JSON.parse(v)||{}}catch(e){}}
+function save(){try{localStorage.setItem("skillshelf-fav",JSON.stringify(state.fav))}catch(e){}}
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},3500)}
+function copy(text){
+  var done=function(){toast("Copied: "+text)},fail=function(){toast(text)};
+  try{navigator.clipboard.writeText(text).then(done,fail)}catch(e){fail()}
+}
+function el(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n}
+function fmt(n){return n.toLocaleString("en-US")}
+function fmtStars(n){return n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(n>=1e5?0:1)+"k":String(n)}
+function mk(c,r,d,s,a,l,f,i){return {c:c,r:r,d:d||"",s:s||0,a:(a==null?-1:a),l:l||"",f:!!f,i:i,k:(r+" "+(d||"")+" "+CATS[c]+" "+(l||"")+" "+(a>=0?"ai "+AI[a]:"")).toLowerCase()}}
+
+function buildAll(rows){
+  var by={};rows.forEach(function(x){by[x[1].toLowerCase()]=x});
+  var out=[],seen={},i=0;
+  FEATURED.forEach(function(x){var key=x[1].toLowerCase(),b=by[key];seen[key]=1;out.push(mk(x[0],x[1],x[2],b?b[3]:0,b?b[4]:-1,b?b[5]:"",true,i++))});
+  rows.forEach(function(x){var key=x[1].toLowerCase();if(seen[key])return;seen[key]=1;out.push(mk(x[0],x[1],x[2],x[3],x[4],x[5],false,i++))});
+  return out;
+}
+
+function chip(label,count,on,fn){
+  var b=el("button","chip",label);b.type="button";b.appendChild(el("small",null,fmt(count)));
+  b.setAttribute("aria-pressed",on?"true":"false");b.onclick=fn;return b;
+}
+function renderRail(){
+  var rail=document.getElementById("rail");rail.textContent="";
+  var n={},favN=Object.keys(state.fav).length;
+  ALL.forEach(function(s){n[s.c]=(n[s.c]||0)+1});
+  rail.appendChild(chip("All",ALL.length,!state.saved&&state.cat===-1,function(){state.saved=false;state.cat=-1;state.limit=PAGE;renderRail();applyFilter()}));
+  CATS.forEach(function(name,i){
+    rail.appendChild(chip(name,n[i]||0,!state.saved&&state.cat===i,function(){state.saved=false;state.cat=i;state.limit=PAGE;renderRail();applyFilter()}));
+  });
+  rail.appendChild(chip("Saved",favN,state.saved,function(){state.saved=true;state.cat=-1;state.limit=PAGE;renderRail();applyFilter()}));
+  var ar=document.getElementById("airail");ar.textContent="";
+  var an={},anyAi=0;
+  ALL.forEach(function(s){if(s.a>=0){an[s.a]=(an[s.a]||0)+1;anyAi++}});
+  ar.appendChild(el("span","lbl","AI"));
+  ar.appendChild(chip("Any AI",anyAi,state.ai===-2,function(){state.ai=state.ai===-2?-1:-2;state.limit=PAGE;renderRail();applyFilter()}));
+  AI.forEach(function(name,i){
+    ar.appendChild(chip(name,an[i]||0,state.ai===i,function(){state.ai=state.ai===i?-1:i;state.limit=PAGE;renderRail();applyFilter()}));
+  });
+}
+function sorter(){
+  if(state.sort==="az")return function(a,b){var x=a.r.toLowerCase(),y=b.r.toLowerCase();return x<y?-1:x>y?1:0};
+  if(state.sort==="low")return function(a,b){var x=a.s||Infinity,y=b.s||Infinity;return (x-y)||(a.i-b.i)};
+  return function(a,b){return (b.s-a.s)||((b.f?1:0)-(a.f?1:0))||(a.i-b.i)};
+}
+function applyFilter(){
+  var toks=state.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  FILTERED=ALL.filter(function(s){
+    if(state.saved&&!state.fav[s.r])return false;
+    if(!state.saved&&state.cat>=0&&s.c!==state.cat)return false;
+    if(state.ai===-2&&s.a<0)return false;
+    if(state.ai>=0&&s.a!==state.ai)return false;
+    if(state.ranked&&!s.s)return false;
+    for(var i=0;i<toks.length;i++){if(s.k.indexOf(toks[i])<0)return false}
+    return true;
+  }).sort(sorter());
+  renderGrid();
+}
+function card(s,idx){
+  var base="https://github.com/"+s.r;
+  var c=el("article","card");
+  var top=el("div","top");
+  top.appendChild(el("div","cat",CATS[s.c]+(s.a>=0?" · AI "+AI[s.a]:"")));
+  var right=el("div","tags");
+  if(s.s){right.appendChild(el("span","stars",(state.sort==="stars"?"#"+(idx+1)+" · ":"")+"★ "+fmtStars(s.s)))}
+  if(s.f)right.appendChild(el("span","badge","Featured"));
+  top.appendChild(right);
+  c.appendChild(top);
+  c.appendChild(el("h3",null,s.r.split("/")[1]));
+  c.appendChild(el("div","repo",s.r+(s.l?" · "+s.l:"")));
+  c.appendChild(s.d?el("p",null,s.d):el("p","none","No description in the source list."));
+  var r=el("div","row");
+  var dl=el("a","btn primary dl","Download ZIP");dl.dataset.repo=s.r;dl.href=base+"/archive/HEAD.zip";dl.target="_blank";dl.rel="noopener noreferrer";
+  var gh=el("a","btn ghost","GitHub");gh.href=base;gh.target="_blank";gh.rel="noopener noreferrer";
+  var cl=el("button","btn ghost","Clone");cl.type="button";cl.title="Copy git clone command";
+  cl.onclick=function(){copy("git clone "+base+".git")};
+  var fv=el("button","fav",state.fav[s.r]?"★":"☆");fv.type="button";
+  fv.setAttribute("aria-pressed",state.fav[s.r]?"true":"false");fv.setAttribute("aria-label","Save "+s.r);
+  fv.onclick=function(){
+    if(state.fav[s.r])delete state.fav[s.r];else state.fav[s.r]=1;save();queueSync();
+    fv.textContent=state.fav[s.r]?"★":"☆";fv.setAttribute("aria-pressed",state.fav[s.r]?"true":"false");
+    renderRail();updateMeta();
+  };
+  r.appendChild(dl);r.appendChild(gh);r.appendChild(cl);r.appendChild(fv);
+  c.appendChild(r);return c;
+}
+function updateMeta(){
+  var n=Object.keys(state.fav).length;
+  document.getElementById("savedinfo").textContent=n?n+" saved":"Tap ☆ to save a favorite";
+}
+function renderGrid(){
+  var grid=document.getElementById("grid");grid.textContent="";
+  var shown=Math.min(state.limit,FILTERED.length);
+  document.getElementById("count").textContent=FILTERED.length?("Showing "+fmt(shown)+" of "+fmt(FILTERED.length)+" matches"):"No matches";
+  updateMeta();
+  if(!FILTERED.length){
+    grid.appendChild(el("div","empty",state.saved?"Nothing saved yet. Tap ☆ on a card to keep it here.":"No match on the shelf. Try the GitHub search below."));
+  }
+  var frag=document.createDocumentFragment();
+  for(var i=0;i<shown;i++)frag.appendChild(card(FILTERED[i],i));
+  grid.appendChild(frag);
+  document.getElementById("more").hidden=shown>=FILTERED.length;
+  document.getElementById("morebtn").textContent="Show "+Math.min(PAGE,FILTERED.length-shown)+" more · "+fmt(FILTERED.length-shown)+" left";
+}
+function renderTopics(){
+  var t=document.getElementById("topics");
+  TOPICS.forEach(function(x){
+    var a=el("a",null,"#"+x);a.href="https://github.com/topics/"+x;a.target="_blank";a.rel="noopener noreferrer";t.appendChild(a);
+  });
+}
+
+/* Accounts: sign-in is the viewer's Claude account. Favorites sync to a private per-account document. */
+function renderAcct(me){
+  var box=document.getElementById("acct");box.textContent="";
+  if(me){
+    var img=el("img","avatar");img.alt="";img.src=me.avatarUrl;img.width=28;img.height=28;
+    box.appendChild(img);
+    var who=el("div","who");
+    who.appendChild(el("strong",null,me.name||"You"));
+    var s=el("span",null,"Signed in with Claude");s.id="sync";who.appendChild(s);
+    box.appendChild(who);
+  }else if(!STANDALONE){
+    var li=el("a","btn ghost","Log in");li.href="https://claude.ai/login";li.target="_blank";li.rel="noopener noreferrer";
+    var su=el("a","btn primary","Sign up");su.href="https://claude.ai/login";su.target="_blank";su.rel="noopener noreferrer";
+    box.appendChild(li);box.appendChild(su);
+    var h=el("span","hint","Use your Claude account to sync favorites across devices.");box.appendChild(h);
+  }
+}
+function setSync(t){var s=document.getElementById("sync");if(s)s.textContent=t}
+var syncT,syncBusy=false,syncAgain=false;
+function queueSync(){if(!acct.ready)return;clearTimeout(syncT);syncT=setTimeout(runSync,700)}
+async function runSync(){
+  if(syncBusy){syncAgain=true;return}
+  syncBusy=true;
+  try{await acct.doc.set({repos:Object.keys(state.fav)});setSync("Favorites synced to your account")}
+  catch(e){setSync("Could not sync, saved on this device")}
+  syncBusy=false;
+  if(syncAgain){syncAgain=false;runSync()}
+}
+async function initAccount(){
+  var user=null,me=null,db=null;
+  try{if(window.claude&&window.claude.use)user=await window.claude.use("user")}catch(e){}
+  if(user){try{me=await user.me()}catch(e){}}
+  if(!me||!me.id)return;
+  renderAcct(me);acct.me=me;renderDash();
+  try{db=await window.claude.use("db")}catch(e){}
+  if(!db){setSync("Favorites saved on this device only");return}
+  acct.id=me.id;acct.dbh=db;initDownloadsSync();
+  try{
+    acct.doc=db.doc("data/users/"+me.id+"/saved");
+    var snap=await acct.doc.get();
+    if(snap.metadata&&snap.metadata.fromCache){setSync("Favorites saved on this device only");return}
+    var d=snap.exists?snap.data():null,remote=(d&&Array.isArray(d.repos))?d.repos:[];
+    var added=false;
+    remote.forEach(function(r){if(typeof r==="string"&&!state.fav[r]){state.fav[r]=1;added=true}});
+    var set={};remote.forEach(function(r){set[r]=1});
+    var localOnly=Object.keys(state.fav).some(function(r){return !set[r]});
+    acct.ready=true;
+    if(added){save();renderRail();applyFilter()}
+    if(localOnly)queueSync();
+    setSync("Favorites synced to your account");
+  }catch(e){setSync("Favorites saved on this device only")}
+}
+
+/* Download history, My dashboard, Best AI picks and section routing */
+var DL=[],DL_MAX=1000,BYREPO={},bestTag=0;
+var BEST=[
+ {tag:0,label:"Coding",blurb:"Assistants and agents that read, write and fix code in your editor or terminal.",picks:[
+  ["continuedev/continue","Open-source AI code assistant for VS Code and JetBrains."],
+  ["Aider-AI/aider","AI pair programming in your terminal that edits your git repo."],
+  ["cline/cline","An autonomous coding agent that runs inside VS Code."],
+  ["All-Hands-AI/OpenHands","An open platform for AI software developer agents."],
+  ["anthropics/claude-code","Claude Code, the terminal coding agent."]]},
+ {tag:1,label:"Images",blurb:"Generate, edit and upscale pictures. Most of these run on your own graphics card.",picks:[
+  ["comfyanonymous/ComfyUI","Node-based workflows for image generation, and video too."],
+  ["AUTOMATIC1111/stable-diffusion-webui","The long-running browser interface for Stable Diffusion."],
+  ["lllyasviel/Fooocus","Image generation with very little setup."],
+  ["invoke-ai/InvokeAI","A creative toolkit and interface for Stable Diffusion models."],
+  ["huggingface/diffusers","The standard Python library for diffusion models."]]},
+ {tag:2,label:"Video",blurb:"Open video generation models. Expect to need a strong GPU.",picks:[
+  ["Wan-Video/Wan2.1","Open text and image to video models."],
+  ["Tencent-Hunyuan/HunyuanVideo","A large open video generation model."],
+  ["THUDM/CogVideo","Text and image to video models."],
+  ["hpcaitech/Open-Sora","An open effort to reproduce Sora-style video generation."],
+  ["guoyww/AnimateDiff","Turn Stable Diffusion images into short animated clips."]]},
+ {tag:3,label:"Audio & voice",blurb:"Speech to text, text to speech and sound generation.",picks:[
+  ["openai/whisper","Speech recognition in many languages."],
+  ["SYSTRAN/faster-whisper","A faster implementation of Whisper transcription."],
+  ["coqui-ai/TTS","A toolkit for text to speech."],
+  ["suno-ai/bark","Text to audio: speech, music and sound effects."],
+  ["rhasspy/piper","Fast text to speech that runs locally."]]},
+ {tag:4,label:"LLMs & agents",blurb:"Run language models yourself and build apps and agents on top of them.",picks:[
+  ["ollama/ollama","Run open language models locally with one command."],
+  ["ggml-org/llama.cpp","Language model inference in C and C++ that runs on a laptop."],
+  ["vllm-project/vllm","High-throughput serving for language models."],
+  ["langchain-ai/langchain","A framework for building apps on language models."],
+  ["open-webui/open-webui","A self-hosted chat interface for local and hosted models."]]},
+ {tag:5,label:"Machine learning",blurb:"The libraries most training and research code is built on.",picks:[
+  ["pytorch/pytorch","The deep learning framework behind most new research."],
+  ["tensorflow/tensorflow","Google's machine learning framework."],
+  ["scikit-learn/scikit-learn","Classic machine learning in Python."],
+  ["huggingface/transformers","Pretrained models for text, vision and audio."],
+  ["fastai/fastai","A fast, high-level deep learning library."]]}
+];
+
+function loadDl(){try{var v=localStorage.getItem("skillshelf-dl");if(v){var a=JSON.parse(v);if(Array.isArray(a))DL=a.filter(function(e){return e&&typeof e.r==="string"&&typeof e.t==="number"})}}catch(e){}}
+function saveDl(){try{localStorage.setItem("skillshelf-dl",JSON.stringify(DL))}catch(e){}}
+function buildIndex(){BYREPO={};ALL.forEach(function(s){BYREPO[s.r.toLowerCase()]=s})}
+function recordDownload(repo){
+  DL.unshift({r:repo,t:Date.now()});if(DL.length>DL_MAX)DL.length=DL_MAX;
+  saveDl();queueDlSync();renderDash();toast("Counted in My dashboard");
+}
+
+var dlT,dlBusy=false,dlAgain=false;
+function queueDlSync(){if(!acct.dlReady)return;clearTimeout(dlT);dlT=setTimeout(runDlSync,700)}
+async function runDlSync(){
+  if(dlBusy){dlAgain=true;return}
+  dlBusy=true;
+  try{await acct.dlDoc.set({events:DL.map(function(e){return [e.r,e.t]})});acct.dlMsg="Download history synced to your account"}
+  catch(e){acct.dlMsg="Could not sync, history kept on this device"}
+  dlBusy=false;renderDash();
+  if(dlAgain){dlAgain=false;runDlSync()}
+}
+async function initDownloadsSync(){
+  try{
+    acct.dlDoc=acct.dbh.doc("data/users/"+acct.id+"/downloads");
+    var snap=await acct.dlDoc.get();
+    if(snap.metadata&&snap.metadata.fromCache){acct.dlMsg="History kept on this device only";renderDash();return}
+    var d=snap.exists?snap.data():null,remote=(d&&Array.isArray(d.events))?d.events:[];
+    var have={},rset={},added=false;
+    DL.forEach(function(e){have[e.r+"|"+e.t]=1});
+    remote.forEach(function(x){
+      if(!Array.isArray(x)||typeof x[0]!=="string"||typeof x[1]!=="number")return;
+      var k=x[0]+"|"+x[1];rset[k]=1;
+      if(!have[k]){DL.push({r:x[0],t:x[1]});have[k]=1;added=true}
+    });
+    DL.sort(function(a,b){return b.t-a.t});if(DL.length>DL_MAX)DL.length=DL_MAX;
+    var localOnly=DL.some(function(e){return !rset[e.r+"|"+e.t]});
+    acct.dlReady=true;acct.dlMsg="Download history synced to your account";
+    if(added)saveDl();
+    if(localOnly)queueDlSync();
+    renderDash();
+  }catch(e){acct.dlMsg="History kept on this device only";renderDash()}
+}
+
+function dayKey(d){return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function ago(t){
+  var m=Math.round((Date.now()-t)/60000);if(m<1)return "just now";if(m<60)return m+" min ago";
+  var h=Math.round(m/60);if(h<24)return h+" h ago";return Math.round(h/24)+" d ago";
+}
+function tile(label,value){var t=el("div","tile");t.appendChild(el("div","tl",label));t.appendChild(el("div","tv",String(value)));return t}
+function barList(title,rows,empty){
+  var box=el("section","panel");box.appendChild(el("h3",null,title));
+  if(!rows.length){box.appendChild(el("p","muted",empty));return box}
+  var max=rows[0][1];
+  rows.forEach(function(r){
+    var row=el("div","brow");row.appendChild(el("span","bl",r[0]));
+    var track=el("span","btrack"),fill=el("span","bfill");fill.style.width=Math.max(4,Math.round(r[1]/max*100))+"%";
+    track.appendChild(fill);row.appendChild(track);row.appendChild(el("span","bv",String(r[1])));box.appendChild(row);
+  });
+  return box;
+}
+function sortedRows(map){return Object.keys(map).map(function(k){return [k,map[k]]}).sort(function(a,b){return b[1]-a[1]||(a[0]<b[0]?-1:1)})}
+function linkBtn(cls,text,href){var a=el("a",cls,text);a.href=href;a.target="_blank";a.rel="noopener noreferrer";return a}
+function zipBtn(repo,text){var a=linkBtn("btn primary dl",text||"Download ZIP","https://github.com/"+repo+"/archive/HEAD.zip");a.dataset.repo=repo;return a}
+
+function renderDash(){
+  var tabEl=document.getElementById("tab-dash");
+  if(tabEl)tabEl.textContent="My dashboard"+(DL.length?" · "+fmt(DL.length):"");
+  var root=document.getElementById("dash");if(!root)return;root.textContent="";
+  var now=new Date(),today0=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  var week0=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6).getTime();
+  var total=DL.length,todayN=0,weekN=0,uniq={};
+  DL.forEach(function(e){if(e.t>=today0)todayN++;if(e.t>=week0)weekN++;uniq[e.r.toLowerCase()]=1});
+
+  var strip=el("div","strip");
+  if(acct.me){strip.appendChild(el("span",null,"Signed in as "+(acct.me.name||"you")+". "+(acct.dlMsg||"Checking sync…")))}
+  else{
+    strip.appendChild(el("span",null,STANDALONE?"Your download counts are saved in this browser.":"Not signed in. Download counts stay on this device."));
+    if(!STANDALONE)strip.appendChild(linkBtn("btn ghost","Log in","https://claude.ai/login"));
+    if(!STANDALONE)strip.appendChild(linkBtn("btn primary","Sign up","https://claude.ai/login"));
+  }
+  root.appendChild(strip);
+
+  var tiles=el("div","tiles");
+  tiles.appendChild(tile("Total downloads",fmt(total)));
+  tiles.appendChild(tile("Today",fmt(todayN)));
+  tiles.appendChild(tile("Last 7 days",fmt(weekN)));
+  tiles.appendChild(tile("Different repos",fmt(Object.keys(uniq).length)));
+  tiles.appendChild(tile("Saved favorites",fmt(Object.keys(state.fav).length)));
+  root.appendChild(tiles);
+
+  if(!total){
+    var e=el("section","panel empty2");
+    e.appendChild(el("h3",null,"No downloads yet"));
+    e.appendChild(el("p","muted","Press Download ZIP on any repo and it shows up here with charts by day, category and AI type."));
+    var go=el("p",null);go.style.marginTop="14px";
+    var a=el("a","btn primary","Browse the shelf");a.href="#shelf";go.appendChild(a);e.appendChild(go);
+    root.appendChild(e);return;
+  }
+
+  /* per day, last 14 days */
+  var days=[];
+  for(var i=13;i>=0;i--){var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);days.push({d:d,k:dayKey(d),n:0})}
+  var idx={};days.forEach(function(x,j){idx[x.k]=j});
+  DL.forEach(function(e){var j=idx[dayKey(new Date(e.t))];if(j!=null)days[j].n++});
+  var maxN=Math.max.apply(null,days.map(function(x){return x.n}))||1;
+  var cp=el("section","panel");cp.appendChild(el("h3",null,"Downloads per day, last 14 days"));
+  var chart=el("div","chart");
+  days.forEach(function(x){
+    var col=el("div","col");col.title=x.d.toDateString()+": "+x.n+" download"+(x.n===1?"":"s");
+    col.appendChild(el("span","val",x.n?String(x.n):""));
+    var b=el("div","bar2"+(x.n?"":" zero"));b.style.height=(x.n?Math.max(4,Math.round(x.n/maxN*96)):2)+"px";
+    col.appendChild(b);col.appendChild(el("span","day",String(x.d.getDate())));
+    chart.appendChild(col);
+  });
+  cp.appendChild(chart);root.appendChild(cp);
+
+  /* breakdowns */
+  var byCat={},byAi={},byRepo={};
+  DL.forEach(function(e){
+    var it=BYREPO[e.r.toLowerCase()];
+    var c=it?CATS[it.c]:"Other";byCat[c]=(byCat[c]||0)+1;
+    if(it&&it.a>=0){var n="AI · "+AI[it.a];byAi[n]=(byAi[n]||0)+1}
+    byRepo[e.r]=(byRepo[e.r]||0)+1;
+  });
+  var panels=el("div","panels");
+  panels.appendChild(barList("By category",sortedRows(byCat).slice(0,8),"No data yet."));
+  panels.appendChild(barList("By AI type",sortedRows(byAi).slice(0,8),"None of your downloads are tagged as AI yet."));
+  panels.appendChild(barList("Most downloaded repos",sortedRows(byRepo).slice(0,6),"No data yet."));
+  root.appendChild(panels);
+
+  /* recent */
+  var rp=el("section","panel");rp.appendChild(el("h3",null,"Recent downloads"));
+  DL.slice(0,12).forEach(function(e){
+    var it=BYREPO[e.r.toLowerCase()];
+    var row=el("div","rrow"),info=el("div","rinfo");
+    info.appendChild(el("strong",null,e.r));
+    info.appendChild(el("small",null,(it?CATS[it.c]:"Other")+" · "+ago(e.t)));
+    row.appendChild(info);
+    var act=el("div","row");act.appendChild(zipBtn(e.r,"Download again"));act.appendChild(linkBtn("btn ghost","GitHub","https://github.com/"+e.r));
+    row.appendChild(act);rp.appendChild(row);
+  });
+  var foot=el("div","row");foot.style.marginTop="14px";
+  var clr=el("button","btn ghost","Clear history"),armed=false;clr.type="button";
+  clr.onclick=function(){
+    if(!armed){armed=true;clr.textContent="Click again to clear";setTimeout(function(){armed=false;clr.textContent="Clear history"},4000);return}
+    DL=[];saveDl();queueDlSync();renderDash();
+  };
+  foot.appendChild(clr);
+  rp.appendChild(foot);
+  root.appendChild(rp);
+  root.appendChild(el("p","note","A download is counted when you press Download ZIP. Your browser decides whether the file is saved."));
+}
+
+function pickRow(repo,why){
+  var it=BYREPO[repo.toLowerCase()];
+  var row=el("div","prow"),top=el("div","ptop");
+  top.appendChild(linkBtn("pname",repo,"https://github.com/"+repo));
+  if(it&&it.s)top.appendChild(el("span","stars","★ "+fmtStars(it.s)));
+  row.appendChild(top);
+  var d=why||(it&&it.d)||"";if(d)row.appendChild(el("p",null,d));
+  var act=el("div","row");act.appendChild(zipBtn(repo));act.appendChild(linkBtn("btn ghost","GitHub","https://github.com/"+repo));
+  row.appendChild(act);return row;
+}
+function renderBest(){
+  var root=document.getElementById("best");if(!root)return;root.textContent="";
+  var counts={};ALL.forEach(function(s){if(s.a>=0)counts[s.a]=(counts[s.a]||0)+1});
+  var rail=el("div","rail");rail.setAttribute("role","group");rail.setAttribute("aria-label","Use case");
+  BEST.forEach(function(b){
+    rail.appendChild(chip(b.label,counts[b.tag]||0,bestTag===b.tag,function(){bestTag=b.tag;renderBest()}));
+  });
+  root.appendChild(rail);
+  var cur=BEST.filter(function(b){return b.tag===bestTag})[0];
+  root.appendChild(el("p","blurb",cur.blurb));
+  var cols=el("div","cols");
+  var p1=el("section","panel");p1.appendChild(el("h3",null,"Staff picks"));
+  cur.picks.forEach(function(p){p1.appendChild(pickRow(p[0],p[1]))});
+  cols.appendChild(p1);
+  var p2=el("section","panel");p2.appendChild(el("h3",null,"Most starred on the shelf"));
+  var top=ALL.filter(function(s){return s.a===bestTag&&s.s&&!/awesome/i.test(s.r)}).sort(function(a,b){return b.s-a.s}).slice(0,6);
+  if(!top.length)p2.appendChild(el("p","muted","No star counts for this category yet."));
+  top.forEach(function(s){p2.appendChild(pickRow(s.r,s.d))});
+  cols.appendChild(p2);
+  root.appendChild(cols);
+  root.appendChild(el("p","note","Staff picks are well-known, widely used open-source projects chosen by hand. Which is best for you depends on your hardware, language and license needs. Star counts only measure popularity."));
+}
+
+var VIEWS={"shelf":"view-shelf","best-ai":"view-best","my-dashboard":"view-dash"};
+function route(){
+  var h=(location.hash||"").replace(/^#/,"");if(!VIEWS[h])h="shelf";
+  Object.keys(VIEWS).forEach(function(k){document.getElementById(VIEWS[k]).hidden=(k!==h)});
+  var links=document.querySelectorAll("#tabs a");
+  for(var i=0;i<links.length;i++){
+    if(links[i].getAttribute("href")==="#"+h)links[i].setAttribute("aria-current","page");else links[i].removeAttribute("aria-current");
+  }
+}
+window.addEventListener("hashchange",function(){route();window.scrollTo(0,0)});
+document.addEventListener("click",function(e){
+  var a=e.target&&e.target.closest?e.target.closest("a.dl"):null;
+  if(a&&a.dataset.repo)recordDownload(a.dataset.repo);
+});
+
+var timer;
+document.getElementById("q").addEventListener("input",function(e){
+  var v=e.target.value;clearTimeout(timer);
+  timer=setTimeout(function(){state.q=v;state.limit=PAGE;applyFilter()},140);
+});
+document.getElementById("sort").addEventListener("change",function(e){state.sort=e.target.value;state.limit=PAGE;applyFilter()});
+document.getElementById("ranked").addEventListener("change",function(e){state.ranked=e.target.checked;state.limit=PAGE;applyFilter()});
+document.getElementById("morebtn").addEventListener("click",function(){state.limit+=PAGE;renderGrid()});
+document.getElementById("gh").addEventListener("submit",function(e){
+  e.preventDefault();
+  var v=document.getElementById("ghq").value.trim();if(!v){toast("Type something to search for");return}
+  var kind=document.getElementById("ghkind").value,url;
+  if(kind==="topic"){url="https://github.com/topics/"+encodeURIComponent(v.toLowerCase().replace(/\s+/g,"-"))}
+  else{url="https://github.com/search?q="+encodeURIComponent(v)+"&type=repositories&s=stars&o=desc"}
+  window.open(url,"_blank","noopener")||toast(url);
+});
+
+function start(rows){
+  ALL=buildAll(rows);
+  var ranked=ALL.filter(function(s){return s.s}).length;
+  document.getElementById("lede").textContent=fmt(ALL.length)+" real GitHub repositories for coding, AI, images, video, design, dashboards and websites. "+(ranked?fmt(ranked)+" are ranked by stars. ":"")+"Every card downloads as a ZIP straight from GitHub.";
+  renderRail();applyFilter();buildIndex();renderBest();renderDash();
+}
+load();loadDl();renderTopics();renderAcct(null);route();
+/* The featured shelf shows at once; the full list loads right after. */
+start([]);
+fetch("repos.json").then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(rows){start(rows)}).catch(function(){
+  toast("The full list did not load, showing the featured shelf only");
+});
+initAccount();
+</script>
+</body>
+</html>
